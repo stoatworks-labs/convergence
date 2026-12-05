@@ -33,7 +33,7 @@ struct PluginHooks
 	int saturationModel = 0;    ///< 1 the blue current linear in the drive
 	int layerModel      = 0;    ///< 1 the layer weights linear in sigma
 	int alphaModel      = 0;    ///< 1 the clip's alpha passed through
-	bool premultiply    = true; ///< false: the clip's light not weighted by its alpha
+	bool straightAlpha  = false;///< the clip read as straight alpha: its light weighted by alpha again (up to 0.1.0)
 	bool clampOn        = true; ///< false: the prep pass's clamp removed
 	projector::OpticsHooks optics;
 };
@@ -132,6 +132,15 @@ public:
 	{
 		return frameIndex;
 	}
+	/// How many times the zone grid and the kernels have been uploaded.
+	uint32_t ZoneUploads() const
+	{
+		return zoneUploads;
+	}
+	uint32_t KernelUploads() const
+	{
+		return kernelUploads;
+	}
 
 private:
 	void UpdateClock();
@@ -157,6 +166,11 @@ private:
 	std::vector< double > unitTable;
 	std::vector< float > zoneTexels;
 	int zoneCount = 0;
+	// What the zone texture holds, so it is re-specified only on a change.
+	std::vector< float > uploadedZones;
+	int uploadedZoneCount = 0;
+	bool zonesUploaded    = false;
+	uint32_t zoneUploads = 0, kernelUploads = 0;
 	double drift[ 4 ] = {};
 
 	ffglex::FFGLShader prepShader, blurShader, compositeShader;

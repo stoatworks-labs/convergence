@@ -1,0 +1,103 @@
+{
+  "SW Convergence": {
+    "kind": "effect",
+    "uid": "CV01",
+    "keep": [
+      "Setup",
+      "Mix",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Freshly Lined Up",
+        "params": {
+          "Convergence": 0.0333,
+          "Zones": "9x9",
+          "Keystone": 0.0,
+          "Warm-up": 0.5462,
+          "Cold Drift": 0.05,
+          "Red Focus": 0.5,
+          "Green Focus": 0.5,
+          "Blue Focus": 0.5,
+          "Astigmatism": 0.0,
+          "Bloom": 0.2526
+        }
+      },
+      {
+        "name": "Rental House Tired",
+        "params": {
+          "Convergence": 0.2667,
+          "Zones": "5x5",
+          "Keystone": 0.15,
+          "Warm-up": 0.7993,
+          "Cold Drift": 0.3,
+          "Red Focus": 0.56,
+          "Green Focus": 0.5,
+          "Blue Focus": 0.62,
+          "Astigmatism": 0.2,
+          "Bloom": 0.5
+        }
+      },
+      {
+        "name": "Cold Start",
+        "params": {
+          "Convergence": 0.1333,
+          "Zones": "5x5",
+          "Keystone": 0.0,
+          "Warm-up": 1.0,
+          "Cold Drift": 0.6,
+          "Red Focus": 0.5,
+          "Green Focus": 0.5,
+          "Blue Focus": 0.55,
+          "Astigmatism": 0.1,
+          "Bloom": 0.2526
+        }
+      },
+      {
+        "name": "Blue Bloom",
+        "params": {
+          "Convergence": 0.0667,
+          "Zones": "5x5",
+          "Keystone": 0.0,
+          "Warm-up": 0.7993,
+          "Cold Drift": 0.1,
+          "Red Focus": 0.5,
+          "Green Focus": 0.5,
+          "Blue Focus": 0.5,
+          "Astigmatism": 0.0,
+          "Bloom": 1.0
+        }
+      },
+      {
+        "name": "Uncorrected Keystone",
+        "params": {
+          "Convergence": 0.0667,
+          "Zones": "5x5",
+          "Keystone": 1.0,
+          "Warm-up": 0.7993,
+          "Cold Drift": 0.1,
+          "Red Focus": 0.5,
+          "Green Focus": 0.5,
+          "Blue Focus": 0.5,
+          "Astigmatism": 0.0,
+          "Bloom": 0.2526
+        }
+      },
+      {
+        "name": "Soft Focus Wreck",
+        "params": {
+          "Convergence": 0.6667,
+          "Zones": "5x5",
+          "Keystone": 0.5,
+          "Warm-up": 0.7993,
+          "Cold Drift": 0.5,
+          "Red Focus": 0.35,
+          "Green Focus": 0.6,
+          "Blue Focus": 0.75,
+          "Astigmatism": 0.6,
+          "Bloom": 0.7386
+        }
+      }
+    ]
+  }
+}

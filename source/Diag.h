@@ -27,12 +27,17 @@
 namespace convergence::diag
 {
 
-/// Open the log file and record the plugin build, once per process.
+/// Open the log file and record the plugin build, once per process. Called
+/// from InitGL, never the constructor: it makes the log folder (fact 5).
 void init();
 
 void info( const std::string& message );
 void warn( const std::string& message );
 void error( const std::string& message );
+
+/// Forget the log file, so the next init() opens it again from the
+/// environment. For the harness's --diag check; the plugin never calls it.
+void resetForTest();
 
 /// Full path of the log file, for the README to point at.
 std::string logPath();

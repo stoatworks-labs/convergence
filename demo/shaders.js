@@ -36,7 +36,7 @@ vec3 toCode( vec3 c )
 export const PREP_FRAGMENT = `
 uniform sampler2D InputTexture;
 uniform int Output;
-uniform int Premultiply;    // 1 the plugin; 0 the negative control
+uniform int StraightModel;  // 0 the plugin; 1 the clip read as straight (its light weighted by alpha again)
 uniform int ClampOn;        // 1 the plugin; 0 the negative control
 uniform int SaturationModel;// 0 the plugin; 1 the current linear in the drive
 uniform int LayerModel;     // 0 the plugin; 1 the weights linear in sigma
@@ -50,11 +50,12 @@ out vec4 FragColor;
 void main()
 {
 	vec4 src = texelFetch( InputTexture, ivec2( gl_FragCoord.xy ), 0 );
+	float a  = clamp( src.a, 0.0, 1.0 );
 	vec3 lin = toLinear( src.rgb );
 	if( ClampOn == 1 )
-		lin = clamp( lin, 0.0, 1.0 );
-	if( Premultiply == 1 )
-		lin *= clamp( src.a, 0.0, 1.0 );
+		lin = clamp( lin, vec3( 0.0 ), toLinear( vec3( a ) ) );
+	if( StraightModel == 1 )
+		lin *= a;
 	float d       = lin.b;
 	float current = SaturationModel == 1 ? d * Iw : d * IsIw / ( Is + Iw * ( 1.0 - d ) );
 	if( Output == 0 )
@@ -194,7 +195,8 @@ void main()
 	float outA = AlphaModel == 1 ? a : 1.0;
 	float m   = min( MixAmount, 1.0 );
 	float mixA = a * ( 1.0 - m ) + outA * m;
-	vec3 mixC = ( src.rgb * a * ( 1.0 - m ) + rgb * outA * m ) / max( mixA, 1e-30 );
+	vec3 clip = clamp( src.rgb, vec3( 0.0 ), vec3( a ) );
+	vec3 mixC = clip * ( 1.0 - m ) + rgb * outA * m;
 	FragColor = vec4( mixC, mixA );
 }
 `;

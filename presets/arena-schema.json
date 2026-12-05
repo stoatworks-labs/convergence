@@ -1,0 +1,98 @@
+{
+  "SW Convergence": {
+    "uid": "CV01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Convergence",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.06666667014360428
+      },
+      {
+        "name": "Zones",
+        "type": "choice",
+        "options": [
+          "5x5",
+          "9x9"
+        ],
+        "default": "5x5",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Setup",
+        "type": "kept"
+      },
+      {
+        "name": "Keystone",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Warm-up",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7993370890617371
+      },
+      {
+        "name": "Cold Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.10000000149011612
+      },
+      {
+        "name": "Red Focus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Green Focus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Blue Focus",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Astigmatism",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Bloom",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25257498025894165
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

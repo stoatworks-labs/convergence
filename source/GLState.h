@@ -41,6 +41,17 @@ struct SavedGLState
 	GLint unpackRowLength;
 	GLint unpackSkipPixels;
 	GLint unpackSkipRows;
+	//What the passes bind and Restore() used to leave at 0 (or at the plugin's):
+	//the program, the read and draw framebuffers, the 2D texture on each unit
+	//the composite uses, and the pixel-pack buffer and store.
+	static constexpr int kUnits = 4;
+	GLint program;
+	GLint drawFramebuffer;
+	GLint readFramebuffer;
+	GLint textures[ kUnits ];
+	GLint packBuffer;
+	GLint packAlignment;
+	GLint packRowLength;
 
 	void Capture()
 	{
@@ -77,6 +88,18 @@ struct SavedGLState
 		glGetIntegerv( GL_UNPACK_ROW_LENGTH, &unpackRowLength );
 		glGetIntegerv( GL_UNPACK_SKIP_PIXELS, &unpackSkipPixels );
 		glGetIntegerv( GL_UNPACK_SKIP_ROWS, &unpackSkipRows );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		glGetIntegerv( GL_PIXEL_PACK_BUFFER_BINDING, &packBuffer );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &packAlignment );
+		glGetIntegerv( GL_PACK_ROW_LENGTH, &packRowLength );
+		for( int u = 0; u < kUnits; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ u ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 	}
 
 	void Restore() const
@@ -109,10 +132,26 @@ struct SavedGLState
 		glPixelStorei( GL_UNPACK_ROW_LENGTH, unpackRowLength );
 		glPixelStorei( GL_UNPACK_SKIP_PIXELS, unpackSkipPixels );
 		glPixelStorei( GL_UNPACK_SKIP_ROWS, unpackSkipRows );
+		glBindBuffer( GL_PIXEL_PACK_BUFFER, static_cast< GLuint >( packBuffer ) );
+		glPixelStorei( GL_PACK_ALIGNMENT, packAlignment );
+		glPixelStorei( GL_PACK_ROW_LENGTH, packRowLength );
+		for( int u = kUnits - 1; u >= 0; --u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ u ] ) );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
+		glUseProgram( static_cast< GLuint >( program ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
 	}
 };
 
 /// Capture on the way in, restore on the way out, whichever way out it is.
+/// InitGL and DeInitGL take one too, not only ProcessOpenGL: the data
+/// textures made in InitGL are bound and unbound on whatever unit is active,
+/// which left the host's texture there at 0. On entry unit 0 is made active,
+/// so everything the plugin binds lands on a unit Restore() puts back.
 struct ScopedGLState
 {
 	SavedGLState saved;
@@ -126,6 +165,7 @@ struct ScopedGLState
 		glDisable( GL_DEPTH_TEST );
 		glDisable( GL_CULL_FACE );
 		glDisable( GL_SCISSOR_TEST );
+		glActiveTexture( GL_TEXTURE0 );
 	}
 	~ScopedGLState()
 	{

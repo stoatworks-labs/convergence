@@ -32,7 +32,11 @@ vec3 toCode( vec3 c )
 }
 )";
 
-/// The guns' drives. Output 0, texture A: red light, green light, the blue
+/// The guns' drives. The clip is premultiplied, as Resolume hands an
+/// effect: its code values are already the light over black, so they drive
+/// the guns as they are, clamped to [0, alpha] (a premultiplied channel is
+/// never above its alpha, so colour hidden under a transparent pixel drives
+/// nothing). Output 0, texture A: red light, green light, the blue
 /// gun's current I(d) in mA, the blue drive d itself (the last two ride the
 /// blur on identity kernels, for the harness and --stats). Output 1, texture B: the blue light d shared
 /// between the layers either side of its own spot variance sigma(I(d))^2,
@@ -41,7 +45,7 @@ vec3 toCode( vec3 c )
 const char* const kPrepFragment = R"(
 uniform sampler2D InputTexture;
 uniform int Output;
-uniform int Premultiply;    // 1 the plugin; 0 the negative control
+uniform int StraightModel;  // 0 the plugin; 1 the clip read as straight (its light weighted by alpha again)
 uniform int ClampOn;        // 1 the plugin; 0 the negative control
 uniform int SaturationModel;// 0 the plugin; 1 the current linear in the drive
 uniform int LayerModel;     // 0 the plugin; 1 the weights linear in sigma
@@ -55,11 +59,12 @@ out vec4 FragColor;
 void main()
 {
 	vec4 src = texelFetch( InputTexture, ivec2( gl_FragCoord.xy ), 0 );
+	float a  = clamp( src.a, 0.0, 1.0 );
 	vec3 lin = toLinear( src.rgb );
 	if( ClampOn == 1 )
-		lin = clamp( lin, 0.0, 1.0 );
-	if( Premultiply == 1 )
-		lin *= clamp( src.a, 0.0, 1.0 );
+		lin = clamp( lin, vec3( 0.0 ), toLinear( vec3( a ) ) );
+	if( StraightModel == 1 )
+		lin *= a;
 	float d       = lin.b;
 	float current = SaturationModel == 1 ? d * Iw : d * IsIw / ( Is + Iw * ( 1.0 - d ) );
 	if( Output == 0 )
@@ -112,8 +117,11 @@ void main()
 /// centres of an N x N partition), constant beyond the outermost. Every
 /// displacement is P minus small terms, so with every error zero S is P and
 /// a whole-pixel shift lands on texel centres. Output alpha mix( a, 1, Mix ):
-/// the projected picture fills the frame. Mix mixes premultiplied, so what
-/// sits under a transparent pixel never shows. Mix 0 hands the clip through.
+/// the projected picture fills the frame. In and out premultiplied, as
+/// Resolume hands an effect its clip and reads its output: Mix mixes the
+/// clip (its channels clamped to [0, alpha], so what sits under a
+/// transparent pixel never shows) with the projected picture, and nothing is
+/// divided by alpha. Mix 0 hands the clip through.
 const char* const kCompositeFragment = R"(
 uniform sampler2D InputTexture;
 uniform sampler2D Tubes; // r red, g green
@@ -207,7 +215,8 @@ void main()
 	float outA = AlphaModel == 1 ? a : 1.0;
 	float m   = min( MixAmount, 1.0 );
 	float mixA = a * ( 1.0 - m ) + outA * m;
-	vec3 mixC = ( src.rgb * a * ( 1.0 - m ) + rgb * outA * m ) / max( mixA, 1e-30 );
+	vec3 clip = clamp( src.rgb, vec3( 0.0 ), vec3( a ) );
+	vec3 mixC = clip * ( 1.0 - m ) + rgb * outA * m;
 	FragColor = vec4( mixC, mixA );
 }
 )";

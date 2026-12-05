@@ -39,7 +39,8 @@ trap 'rm -rf "$WORK"' EXIT
 MUTANTS=(
 	"source/Shaders.cpp|/ 1.055, vec3( 2.4 ) );|/ 1.055, vec3( 2.5 ) );|--bloom|GLSL: the sRGB decode's exponent 2.5, 4 -> 5"
 	"source/Shaders.cpp|vec3( 1.0 / 2.4 ) ) - 0.055;|vec3( 1.0 / 2.4 ) ) - 0.065;|--focus|GLSL: the sRGB encode's offset 0.065, 5 -> 6"
-	"source/Shaders.cpp|lin *= clamp( src.a, 0.0, 1.0 );|lin /= clamp( src.a, 0.0, 1.0 );|--alpha|GLSL: the clip's light divided by its alpha, * -> /"
+	"source/Shaders.cpp|toLinear( vec3( a ) ) );|toLinear( vec3( 1 ) ) );|--alpha|GLSL: the premultiplied clip's colour clamped at 1, not at its alpha, a -> 1"
+	"source/Shaders.cpp|if( StraightModel == 1 )|if( StraightModel != 1 )|--alpha|GLSL: the premultiplied clip weighted by alpha again, == -> !="
 	"source/Shaders.cpp|if( ClampOn == 1 )|if( ClampOn == 2 )|--robust|GLSL: the prep pass's clamp never on, 1 -> 2"
 	"source/Shaders.cpp|d * IsIw / ( Is + Iw * ( 1.0 - d ) );|d * IsIw / ( Is + Iw * ( 2.0 - d ) );|--bloom|GLSL: the calibrated current's denominator, 1 -> 2"
 	"source/Shaders.cpp|/ LayerStep, 0.0, 3.0 );|/ LayerStep, 0.0, 2.0 );|--bloom|GLSL: the layer index clamped at 2, 3 -> 2"
@@ -63,7 +64,8 @@ MUTANTS=(
 	"source/Shaders.cpp|texelFetch( Tubes, at, 0 ).g;|texelFetch( Tubes, at, 0 ).b;|--shift|GLSL: green shows the blue current, g -> b"
 	"source/Shaders.cpp|( blue.x + blue.y ) + ( blue.z + blue.w );|( blue.x + blue.y ) + ( blue.z - blue.w );|--bloom|GLSL: the fourth blue layer subtracted, + -> -"
 	"source/Shaders.cpp|AlphaModel == 1 ? a : 1.0;|AlphaModel == 1 ? a : 0.0;|--alpha|GLSL: the projected picture transparent, 1 -> 0"
-	"source/Shaders.cpp|src.rgb * a * ( 1.0 - m )|src.rgb * a * ( 2.0 - m )|--alpha|GLSL: the clip's share at Mix m 2 - m, 1 -> 2"
+	"source/Shaders.cpp|clip * ( 1.0 - m )|clip * ( 2.0 - m )|--alpha|GLSL: the clip's share at Mix m 2 - m, 1 -> 2"
+	"source/Shaders.cpp|vec3 clip = clamp( src.rgb, vec3( 0.0 ), vec3( a ) );|vec3 clip = clamp( src.rgb, vec3( 0.0 ), vec3( 1 ) );|--alpha|GLSL: the clip under Mix clamped at 1, not at its alpha, a -> 1"
 	"source/Shaders.cpp|if( MixAmount <= 0.0 )|if( MixAmount <= 0.5 )|--alpha|GLSL: the clip handed through up to Mix 0.5, 0 -> 5"
 	"source/Projector.h|constexpr double kTubeAngleDeg = 7.8;|constexpr double kTubeAngleDeg = 7.9;|--keystone@1280x720|C++: the side tubes at 7.9 degrees, 8 -> 9"
 	"source/Projector.h|constexpr double kSaturationMa = 4.0 / 3.0;|constexpr double kSaturationMa = 4.0 / 2.0;|--bloom|C++: I_s 2 mA, 3 -> 2"
@@ -83,6 +85,9 @@ MUTANTS=(
 	"source/Convergence.cpp|projector::kSaturationMa * f.fullWhiteMa ) );|projector::kSaturationMa / f.fullWhiteMa ) );|--bloom|C++: the shader's I_s I_w as I_s / I_w, * -> /"
 	"source/Convergence.cpp|{ &tubes[ 1 ], &tubes[ 0 ], 2, 0, 1 },|{ &tubes[ 1 ], &tubes[ 0 ], 0, 0, 1 },|--focus|C++: red and green's vertical pass reads the horizontal kernels, 2 -> 0"
 	"source/GLState.h|viewport[ 2 ], viewport[ 3 ] );|viewport[ 2 ], viewport[ 2 ] );|--glstate|C++: the host's viewport put back square, 3 -> 2"
+	"source/GLState.h|static_cast< GLuint >( textures[ u ] ) );|static_cast< GLuint >( textures[ 0 ] ) );|--glstate|C++: unit 0's texture put back on every unit, u -> 0"
+	"source/Convergence.cpp|n == uploadedZoneCount && zoneTexels == uploadedZones|n == uploadedZoneCount && zoneTexels != uploadedZones|--uploads|C++: the zone grid kept when it changed, == -> !="
+	"source/Diag.cpp|if( path[ i ] == '/' && partial.size() > 1 )|if( path[ i ] == '.' && partial.size() > 1 )|--diag|C++: only the last folder made, / -> ."
 )
 
 limit() {

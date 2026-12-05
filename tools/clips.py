@@ -14,15 +14,17 @@ pipe's frames or its `--stats` lines, which read the blue gun's current back
 from the plugin's own prep texture.
 
 **alpha.** The plugin's decision: output alpha = mix( a, 1, Mix ) -- the
-projected picture fills the frame, so at Mix 1 the output is opaque, and the
-clip's light drives the guns weighted by its alpha (straight alpha over
-black: a transparent pixel drives nothing). Checked on BattleWeapon_Tank_09
-and Ethnik2, the two clips with real transparency: at Mix 1 every output
-alpha is 255; at Mix 0.5 every output alpha is within half a code of
-a / 2 + 127.5; and white painted under every fully transparent pixel changes
-no output byte, at Mix 1 and at Mix 0.5 (the clips are straight alpha over
-black, so without the paint a plugin that ignored alpha would pass). The
-negative control paints ~200 opaque pixels instead, which must show.
+projected picture fills the frame, so at Mix 1 the output is opaque. Resolume
+hands an effect premultiplied colour and reads its output premultiplied, so
+the clip's code values drive the guns as they are, each clamped to its alpha
+(a transparent pixel drives nothing). ffmpeg decodes the DXV clips to
+straight alpha, so they are premultiplied here first (round( c a / 255 )), as
+Resolume would hand them over. Checked on BattleWeapon_Tank_09 and Ethnik2,
+the two clips with real transparency: at Mix 1 every output alpha is 255; at
+Mix 0.5 every output alpha is within half a code of a / 2 + 127.5; and white
+painted under every fully transparent pixel (colour no valid premultiplied
+pixel holds) changes no output byte, at Mix 1 and at Mix 0.5. The negative
+control paints ~200 opaque pixels instead, which must show.
 
 **defaults.** Bloom is I_w, the blue gun's current at full white. US 4,845,403's
 Table 1 gives the conventional blue tube's "exciting current for obtaining white color" as
@@ -94,16 +96,20 @@ def alpha_check(cvtest):
             print(f"  FAIL  {path} is missing: the alpha check needs Resolume Arena's demo clips")
             return 1
         raw, frames = decode(path, width, height, count)
-        clip = np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)
-        a = clip[..., 3].astype(np.float64)
+        straight = np.frombuffer(raw, dtype=np.uint8).reshape(frames, height, width, 4)
+        a = straight[..., 3].astype(np.float64)
+        # Premultiplied, as Resolume hands an effect its clip.
+        clip = straight.copy()
+        clip[..., :3] = np.round(straight[..., :3].astype(np.float64) * a[..., None] / 255.0).astype(np.uint8)
+        raw = clip.tobytes()
         full, _ = pipe(cvtest, raw, width, height, ["Mix=1"])
         half, _ = pipe(cvtest, raw, width, height, ["Mix=0.5"])
         opaque_alpha = int(full[..., 3].min())
         off_half = float(np.abs(half[..., 3].astype(np.float64) - (a / 2.0 + 127.5)).max())
-        # The clips are straight alpha over black: where a = 0 the colour is
-        # (almost always) black already, so a plugin that ignored alpha would
-        # look the same. Paint every fully transparent pixel white: the output
-        # must not change by a single byte.
+        # Premultiplied, a = 0 is black already, so a plugin that ignored alpha
+        # would look the same. Paint every fully transparent pixel white (a
+        # colour above its alpha, which no valid premultiplied pixel holds):
+        # the output must not change by a single byte.
         white = clip.copy()
         hidden = white[..., 3] == 0
         white[..., :3][hidden] = 255

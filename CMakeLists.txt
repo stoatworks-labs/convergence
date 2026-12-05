@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Convergence
-    VERSION 0.1.0
+    VERSION 0.1.1
     LANGUAGES CXX
 )
 
@@ -73,12 +73,21 @@ add_library(convergence_core OBJECT
     source/Shaders.cpp
     source/Convergence.h
     source/Convergence.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(convergence_core PUBLIC source)
 target_link_libraries(convergence_core PUBLIC ffgl::sdk Threads::Threads)
 target_compile_definitions(convergence_core PUBLIC CONVERGENCE_VERSION="${PROJECT_VERSION}")
 set_target_properties(convergence_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# CV01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(convergence_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" CV01)
 
 # On Windows/Linux the SDK headers we include pull in <GL/glew.h>. The SDK links
 # GLEW privately, so consumers need it too for the include path (and for the

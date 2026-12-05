@@ -1,5 +1,7 @@
 #include "Convergence.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 #include "Shaders.h"
@@ -68,6 +70,18 @@ void uploadData( GLuint texture, int width, int height, const float* texels )
 static_assert( PT_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount, "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	convergence::diag::init();
+	convergence::diag::info( message );
+}
+} // namespace
+
 ConvergencePlugin::ConvergencePlugin()
 {
 	SetMinInputs( 1 );
@@ -111,6 +125,10 @@ ConvergencePlugin::ConvergencePlugin()
 	}
 	for( FFUInt32 i = PT_ABOUT_TEXT; i < PT_COUNT; ++i )
 		SetParamGroup( i, "About" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
@@ -129,6 +147,11 @@ GLint ConvergencePlugin::where( const FFGLShader& shader, const char* name )
 //---------------------------------------------------------------------------
 FFResult ConvergencePlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//The host's state, put back however this returns (the shader compiles
+	//and the data textures bind on the active unit).
+	ScopedGLState restore;
+	restore.restoreOnExit = !hooks.leakGLState;
+	//The log folder is made here, never in the constructor (fact 5).
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -165,6 +188,7 @@ FFResult ConvergencePlugin::InitGL( const FFGLViewportStruct* vp )
 	zoneTexture     = makeDataTexture();
 	kernelTexture   = makeDataTexture();
 	kernelsUploaded = false;
+	zonesUploaded   = false;
 	diag::info( "initialised" );
 	return CFFGLPlugin::InitGL( vp );
 }
@@ -226,7 +250,15 @@ void ConvergencePlugin::uploadZones( int width )
 		}
 		zoneTexels[ i ] = static_cast< float >( v );
 	}
+	//Re-specified only when the grid changed (a control, the raster's width):
+	//glTexImage2D every frame reallocated the texture's storage every frame.
+	if( zonesUploaded && n == uploadedZoneCount && zoneTexels == uploadedZones )
+		return;
 	uploadData( zoneTexture, n, n, zoneTexels.data() );
+	uploadedZones     = zoneTexels;
+	uploadedZoneCount = n;
+	zonesUploaded     = true;
+	++zoneUploads;
 }
 
 void ConvergencePlugin::uploadKernels()
@@ -239,6 +271,7 @@ void ConvergencePlugin::uploadKernels()
 		return;
 	std::memcpy( kernelKey, key, sizeof( key ) );
 	kernels = projector::BuildKernels( f );
+	++kernelUploads;
 	uploadData( kernelTexture, 2 * kernels.radius + 1, 4, kernels.texels.data() );
 	kernelsUploaded = true;
 }
@@ -258,7 +291,7 @@ void ConvergencePlugin::render( const FFGLTextureStruct* input, const GLint* hos
 	glUseProgram( prepShader.GetGLID() );
 	bindUnit( 0, input->Handle );
 	glUniform1i( where( prepShader, "InputTexture" ), 0 );
-	glUniform1i( where( prepShader, "Premultiply" ), hooks.premultiply ? 1 : 0 );
+	glUniform1i( where( prepShader, "StraightModel" ), hooks.straightAlpha ? 1 : 0 );
 	glUniform1i( where( prepShader, "ClampOn" ), hooks.clampOn ? 1 : 0 );
 	glUniform1i( where( prepShader, "SaturationModel" ), hooks.saturationModel );
 	glUniform1i( where( prepShader, "LayerModel" ), hooks.layerModel );
@@ -450,6 +483,8 @@ FFResult ConvergencePlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult ConvergencePlugin::DeInitGL()
 {
+	ScopedGLState restore;
+	restore.restoreOnExit = !hooks.leakGLState;
 	uniformCache.clear();
 	for( FFGLShader* s : { &prepShader, &blurShader, &compositeShader } )
 		s->FreeGLResources();
@@ -463,6 +498,7 @@ FFResult ConvergencePlugin::DeInitGL()
 		*t = 0;
 	}
 	kernelsUploaded = false;
+	zonesUploaded   = false;
 	for( PassBuffer& b : tubes )
 		b.Destroy();
 	for( PassBuffer& b : layers )

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Soft Focus Wreck" uniqueId="CV01" className="SW Convergence">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Convergence" type="DryWetEffect" uniqueTypeId="CV01" uniqueId="8148174102883" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Convergence" type="FFGLEffect" uniqueTypeId="CV01" uniqueId="4252648257627" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamRange name="Convergence" T="DOUBLE" default="0.06666667014360428" value="0.6667">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Zones" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Keystone" T="DOUBLE" default="0" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Warm-up" T="DOUBLE" default="0.7993370890617371" value="0.7993">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Cold Drift" T="DOUBLE" default="0.10000000149011612" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Red Focus" T="DOUBLE" default="0.5" value="0.35">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Green Focus" T="DOUBLE" default="0.5" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Blue Focus" T="DOUBLE" default="0.5" value="0.75">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Astigmatism" T="DOUBLE" default="0" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bloom" T="DOUBLE" default="0.25257498025894165" value="0.7386">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="CV01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>
