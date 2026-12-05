@@ -25,17 +25,20 @@ edge on the other, the edges changing side and width across the picture](converg
 middle of a 1920 × 1080 frame, at full size, rendered by the offline harness rather than captured
 from Resolume. At the defaults the fringes are a pixel or two; they are meant to be.*
 
-> **Before you rely on this:** this is **v0.1.0**, the first release, and early days. The
+> **Before you rely on this:** this is **v0.1.1**, and it's still early days. The
 > geometry is measured, not just asserted. An offline harness drives the plugin's own code, at
 > two sizes, on an Apple Silicon Mac's GPU and again on Apple's software renderer, and reads
 > the picture back: the colour fringes at **every zone point** of 5 × 5 and 9 × 9 grids match
 > the installation's set errors to within half of a derived tolerance, whole-pixel shifts are
 > exact, the keystone puts red and blue on opposite sides by the right amounts, and the warm-up's
-> time constant comes back to within **0.01 %** at 30, 60 and 240 fps. Twenty-three deliberately
-> wrong versions of the plugin and 46 one-character sabotages of its code are all caught, and all
-> 13 controls change the picture. In Resolume Arena 7.29.0 on a Mac every control was there and
-> did what this guide says, and the warm-up ran on Arena's clock with the time constant set;
-> in Arena 7.27.1 on Windows, with no GPU, every control was there and changed the picture.
+> time constant comes back to within **0.01 %** at 30, 60 and 240 fps. Twenty-four deliberately
+> wrong versions of the plugin and 51 one-character sabotages of its code are all caught, and all
+> 13 controls change the picture. With v0.1.0, in Resolume Arena 7.29.0 on a Mac every control
+> was there and did what this guide says, and the warm-up ran on Arena's clock with the time
+> constant set; in Arena 7.27.1 on Windows, with no GPU, every control was there and changed the
+> picture. v0.1.1 has only been driven through Arena's REST API on a Mac: it loads in Arena 7.29,
+> and its six presets are listed, each recalls exactly, and each was drawn there as a still on a
+> test picture, never watched moving. v0.1.1 on Windows: WINDOWS_PENDING.
 > That was over still pictures, never in a show. And several of the projector's numbers are
 > **chosen**, not sourced
 > (see [Known limits](#known-limits)). **Try it on a spare layer first**, and shout if anything
@@ -179,9 +182,17 @@ soften far more.
 
 - **Mix** blends the projected picture with the clip as it came in, premultiplied.
 
+**Keyed clips.** Convergence reads your clip premultiplied, as Resolume hands an effect its
+clip, and hands its picture back premultiplied. From v0.1.1 the soft, partly transparent edges
+of a keyed clip keep their brightness; v0.1.0 read the clip as straight alpha and darkened them.
+Below full Mix, partly transparent areas no longer show too bright either. Opaque clips look
+exactly as they did.
+
 The projected picture fills the screen: over a transparent part of the clip its fringes still
-put light there, and a transparent pixel drives no gun, so at Mix 1 the output is opaque, black
-where the clip was transparent. Nothing that was under a transparent pixel ever shows.
+put light there, and a transparent pixel drives no gun. The output's alpha is mix(alpha, 1,
+Mix), so **at Mix 1 a keyed clip becomes an opaque frame**, black where the clip was
+transparent. That's by design: a projector lights the whole screen. Nothing that was under a
+transparent pixel ever shows.
 
 ---
 
@@ -197,6 +208,49 @@ where the clip was transparent. Nothing that was under a transparent pixel ever 
 - **Behind other effects.** It reads the clip's colour and alpha, so colour effects before it
   are thrown by the tubes like the clip; anything after it (a glow, a scanline effect such as
   SW Old Cathode) treats the fringes as part of the picture.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Convergence. Convergence has no Preset control of its own, so all six are
+Arena-only. Each sets **Convergence**, **Zones**, **Keystone**, **Warm-up**, **Cold Drift**,
+**Red**, **Green** and **Blue Focus**, **Astigmatism** and **Bloom**:
+
+- **Freshly Lined Up**: a careful technician's set. Half the default error (0.05 % of the
+  width) on the fine 9x9 grid, keystone corrected, a 60 s warm-up from 0.05 % off, every tube
+  sharp, Bloom at its default 0.32 mA.
+- **Rental House Tired**: a set nobody has touched in a while. 0.4 % error on 5x5, a little of
+  the keystone left in (0.15), a 0.3 % cold drift over the default 400 s, Red Focus 0.56 and
+  Blue Focus 0.62 with Astigmatism 0.2, Bloom 1 mA.
+- **Cold Start**: 0.2 % error and a 0.6 % cold drift that closes up over the longest warm-up,
+  30 minutes; Blue Focus 0.55, Astigmatism 0.1.
+- **Blue Bloom**: the defaults with Bloom at 10 mA, as far as the blue spot grows. It's still
+  about a pixel at 1080p, on bright blue detail (see [the Beam group](#the-beam-group)).
+- **Uncorrected Keystone**: the defaults with Keystone at 1. The fringes grow towards the left
+  and right edges, red on one side of each line and blue on the other.
+- **Soft Focus Wreck**: 1 % error, half the keystone left in, a 0.5 % cold drift, each tube out
+  of focus its own way (Red 0.35, Green 0.6, Blue 0.75) with Astigmatism 0.6, Bloom 3 mA.
+
+`presets/arena.json`, in the source, has the exact names and values; the groups above say what
+each value does.
+
+**Cold Drift only shows while the set warms.** Applying a preset doesn't restart the warm-up, so
+Cold Start's drift shows on a freshly added effect, or after you press **Power On**. On an effect
+that has been running a while, press Power On after choosing it.
+
+There's nothing to install. The first time Arena or Avenue loads Convergence, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Convergence/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave **Setup** (that's your installation), **Mix** and
+Arena's own Opacity alone. Convergence only replaces a preset it wrote and you haven't changed:
+edit one and yours stays, delete one and it stays gone. Delete the whole `SW Convergence` folder
+to get them all back, or set the environment variable `STOATWORKS_ARENA_PRESETS=off` to stop it
+writing anything.
+
+None of the presets flashes: they set the projector, and Convergence makes no light of its own
+(see Flashing, below).
 
 ---
 
@@ -229,10 +283,15 @@ A clip that flashes on its own still flashes through it.
 ## Performance
 
 On the Mac it was measured on (an Apple M4 Max, shared with other work), at the defaults over
-the harness's test card: about **0.52 ms** of GPU time a frame at 720p, **1.13 ms** at 1080p
-(7 % of a 60 fps frame) and **4.7 ms** at 4K. The blur costs more as the spots grow: with every
-Focus at 0 and Astigmatism at 1 (a 98-pixel kernel at 1080p) it is about **2.5 ms** at 720p and
-**8 ms** at 1080p. Another GPU will differ, and nothing has been timed inside Resolume.
+the harness's test card, v0.1.1: about **0.52 ms** of GPU time a frame at 720p, **1.2 ms** at
+1080p (7 % of a 60 fps frame) and **4.8 ms** at 4K. The blur costs more as the spots grow: with
+every Focus at 0 and Astigmatism at 1 (a 98-pixel kernel at 1080p) it is about **2.6 ms** at
+720p and **8.5 ms** at 1080p. Another GPU will differ, and nothing has been timed inside
+Resolume.
+
+From v0.1.1 the zone grid is sent to the graphics card only when it changes, not every frame,
+and Convergence gives Resolume's drawing state (its shader, its textures and its read
+framebuffer) back as it found it, after every frame and after loading and unloading.
 
 ---
 
@@ -248,6 +307,11 @@ Focus at 0 and Astigmatism at 1 (a 98-pixel kernel at 1080p) it is about **2.5 m
   only the warm-up moves it, and that's slow at the default 400 s time constant.
 - **The transparent parts of my clip went black.** At Mix 1 the projected picture is opaque:
   a transparent pixel drives no gun. Lower Mix, or put it on a layer above.
+- **The soft edges of my keyed clip look dark.** From v0.1.1 they shouldn't: v0.1.0 read the
+  clip as straight alpha and weighted its edges by alpha twice. If you still see it, it's a bug
+  worth reporting, with the host and version.
+- **I chose Cold Start and nothing drifts.** A preset doesn't restart the warm-up: press
+  **Power On**.
 - **The colours of my clip shifted at the edges.** That's the fringes: red and blue landing
   apart from green.
 
@@ -255,13 +319,15 @@ Focus at 0 and Astigmatism at 1 (a 98-pixel kernel at 1080p) it is about **2.5 m
 
 ## Known limits
 
-- **It has barely met Resolume.** It ran in Arena 7.29.0 on an Apple M4 Max, mounted over
+- **It has barely met Resolume.** v0.1.0 ran in Arena 7.29.0 on an Apple M4 Max, mounted over
   Arena's API on a still picture: all 13 controls were there with their defaults, each did what
   this guide says, and the warm-up ran on Arena's clock (a 10 s time constant came back as 10.0
   and 9.8 s). In Arena 7.27.1 on Windows (software rendering, no GPU) the same 13 were there
   and every control the fleet's test can set changed the picture (it can't press Power On, and
-  Warm-up only shows after a press). It hasn't run on a moving clip in Resolume, or in a show,
-  and its cost inside Arena wasn't measured.
+  Warm-up only shows after a press). v0.1.1 has only been driven through Arena 7.29's REST
+  API on a Mac: it loads, and its six presets list, recall exactly and draw as stills; v0.1.1
+  on Windows: WINDOWS_PENDING. It hasn't run on a moving clip in Resolume, or in a show, and its
+  cost inside Arena wasn't measured.
 - **Bloom is nearly invisible at real physics.** The blue spot at 10 mA is 1.26 pixels at
   1080p, and the default is a tenth of a pixel. A "spot scale" beyond the physics may come later
   if Bloom is wanted as a visible look.
@@ -285,13 +351,13 @@ Focus at 0 and Astigmatism at 1 (a 98-pixel kernel at 1080p) it is about **2.5 m
 - **The spot is the same all over the screen** (the set's dynamic focus taken as perfect), red
   and green never bloom, and the blue spot is a mixture of two Gaussians with the right width,
   not one Gaussian.
-- **Straight or premultiplied alpha?** The plugin treats your clip's colour as straight alpha,
-  which is how Resolume's own demo clips decode. If Resolume hands effects premultiplied colour,
-  the edges of transparent areas come out darker than they should. Nobody has checked in
-  Resolume yet.
+- **Keyed clips' soft edges in Resolume.** From v0.1.1 the plugin reads your clip
+  premultiplied, as Resolume hands an effect its clip. The offline harness proves the arithmetic,
+  on premultiplied test cards and on two of Resolume's own keyed demo clips; nobody has looked at
+  a soft edge through it in Resolume yet.
 - **No scanlines.** Layer SW Old Cathode for those.
 - **Other GPUs.** The geometry is measured on one Apple GPU and Apple's software renderer
-  and has run in Arena on that Mac and on Windows with Mesa's llvmpipe; the browser demo, a port of it, matched the harness to within one level on 219
+  and has run in Arena on that Mac and on Windows with Mesa's llvmpipe; the browser demo, a port of it, matched v0.1.0's harness to within one level on 219
   bytes in 473 million on the same Mac.
 
 ---
@@ -314,7 +380,8 @@ browser.
 Something wrong, odd or missing? Open an issue at
 [github.com/stoatworks-labs/convergence/issues](https://github.com/stoatworks-labs/convergence/issues).
 The plugin keeps a short log of what the host did (the GPU it was given, whether its shaders
-compiled, and how the host's clock counts time), which helps a lot:
+compiled, and how the host's clock counts time), which helps a lot. From v0.1.1 the folder is
+made without a shell, so it works when your home folder's name contains a quote:
 
 ```
 macOS    ~/Library/Logs/convergence/

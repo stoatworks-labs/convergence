@@ -1,15 +1,18 @@
 # convergence
 
 > **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
-> (Anthropic), directed and reviewed by a human author. It has been loaded into Resolume
-> Arena on macOS and on Windows and ran there (see [Status](#status)). Everything else below
+> (Anthropic), directed and reviewed by a human author. v0.1.0 was loaded into Resolume
+> Arena on macOS and on Windows and ran there. v0.1.1 has only been driven through Arena's
+> REST API on macOS: it loads in Arena 7.29, and its six presets are listed, recalled exactly
+> and drawn there as stills on a test picture, never watched moving; v0.1.1 on Windows:
+> WINDOWS_PENDING (see [Status](#status)). Everything else below
 > is established by an offline harness, `cvtest`, that drives the real plugin class through the same `ProcessOpenGL` a host calls, in a headless GL
 > context on a synthetic clock, on this Mac's GPU at two rasters and on Apple's software
 > renderer. Read off the picture, the colour fringes at **every zone point** of 5 × 5 and 9 × 9
 > grids (fringes up to 22 px) match the installation's set errors to within **0.514** of a
 > derived tolerance; whole-pixel shifts are **bit-exact** and fractional ones good to
 > **5.4e-5 px**; the warm-up drift's time constant comes back as **2.000020, 1.999957 and
-> 1.999839 s** for 2 s at 30, 60 and 240 fps. **23** deliberately wrong models and **46**
+> 1.999839 s** for 2 s at 30, 60 and 240 fps. **24** deliberately wrong models and **51**
 > one-character mutants of the shipped code are all caught. The throw, the warm-up's time
 > constant and size, the focus blur's scale and the zone layout are **chosen**, not measured:
 > see [Status](#status).
@@ -90,9 +93,15 @@ Blue Focus and Astigmatism soften far more.
 **The focus controls are symmetric** about 0.5: defocus either way blurs the same, until
 Astigmatism tells the two sides apart.
 
-Over a transparent part of a clip the projected picture still fills the screen (the fringes
-put light there); a transparent pixel drives no gun. The output is opaque at Mix 1, and Mix
-blends premultiplied, so nothing under a transparent pixel ever shows.
+**Keyed clips.** The clip is read premultiplied, as Resolume hands an effect its clip, and
+the output is premultiplied too. From v0.1.1 the soft, partly transparent edges of a keyed
+clip keep their brightness (v0.1.0 read them as straight alpha and darkened them), and below
+full Mix partly transparent areas no longer show too bright. Opaque clips look exactly as
+before. Over a transparent part of a clip the projected picture still fills the screen (the
+fringes put light there); a transparent pixel drives no gun. The output's alpha is
+mix(alpha, 1, Mix), so **at Mix 1 a keyed clip becomes an opaque frame**, black where the clip
+was transparent. That is by design: a projector lights the whole screen. Nothing under a
+transparent pixel ever shows.
 
 **Flashing.** The plugin moves and softens each colour's picture and makes no light of its own:
 measured with the WCAG general-flash rule over all 33 of Resolume's demo clips, at the defaults
@@ -110,23 +119,78 @@ or video of yours (decoded in the page, never uploaded). The three passes are th
 GLSL, spliced unedited (`demo/tools/check_shaders.py`, run by `tools/verify.sh`). What runs
 them (the conversions, the installation's zone table, the warm-up and its clock, the blur
 kernels, the six draws and every uniform) is a JavaScript port, and `demo/tools/crosscheck/`
-runs it and `cvtest --pipe` on the same frames: on this Mac, 19 runs of 12 frames at
+runs it and `cvtest --pipe` on the same frames: on this Mac, against v0.1.0 (not re-run for
+v0.1.1, whose alpha change the page carries), 19 runs of 12 frames at
 960 × 540 came out identical but for 219 bytes in 473 million, each one level apart, with the
 warm-up and the blue gun's mean current matching the harness on every frame. It is a demo, not
-the plugin, and says what it leaves out: the kit's clips are premultiplied where the plugin
-assumes straight alpha, a frame is the display's refresh, and the page has never been compared
+the plugin, and says what it leaves out: a frame is the display's refresh, the presets in
+Resolume's menu aren't there (the page has its own), and the page has never been compared
 on another GPU (Bloom is drawn at its real size, so it is as hard to see there as here).
 Moving Mix between 0 and 1 three or more times a second, over the transparent clip with White
 behind it, flashes; the page warns of it.
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has
+six presets for SW Convergence. Convergence has no Preset control, so all six are Arena-only.
+Each sets Convergence, Zones, Keystone, Warm-up, Cold Drift, the three Focus controls,
+Astigmatism and Bloom:
+
+- **Freshly Lined Up**: a careful technician's set on the fine 9x9 grid, half the default
+  error (0.05%), a 60 s warm-up from 0.05% off, every tube sharp.
+- **Rental House Tired**: 0.4% error on 5x5, a little keystone left in (0.15), a 0.3% cold
+  drift, red and blue slightly soft with some astigmatism, Bloom 1 mA.
+- **Cold Start**: 0.2% error and a 0.6% cold drift closing up over a 30-minute warm-up, blue
+  a touch soft.
+- **Blue Bloom**: the defaults with Bloom at 10 mA, the most the blue spot grows (still about
+  a pixel at 1080p, on bright blue detail).
+- **Uncorrected Keystone**: the defaults with Keystone 1: the fringes grow towards the left
+  and right edges, red one way, blue the other.
+- **Soft Focus Wreck**: 1% error, half the keystone left in, a 0.5% cold drift, each tube out
+  of focus its own way with strong astigmatism, Bloom 3 mA.
+
+`presets/arena.json` has the exact names and values; the [user guide](docs/USER-GUIDE.md)
+says what each control does.
+
+**Cold Drift only shows while the set warms.** Applying a preset doesn't restart the
+warm-up, so Cold Start's drift shows on a freshly added effect or after you press Power On.
+
+There's nothing to install: the first time Arena or Avenue loads Convergence, it writes them
+into `Documents/Resolume Arena/Presets/Video Effects/SW Convergence/` (Avenue's own folders in
+Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing. No
+preset touches Setup (that's your installation), Mix or Arena's Opacity. Convergence only
+replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and
+it stays gone. Delete the `SW Convergence` folder to get them all back, or set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything. None of the presets flashes.
+
 ## Status
 
-**v0.1.0, 18 November 2026, and early days.** It has been loaded into Resolume Arena on
-Windows and on macOS (below), over still pictures: never a moving clip, never in a show. The
-macOS build is Developer ID-signed and notarised. There's a [user guide](docs/USER-GUIDE.md)
-and a [browser demo](#browser-demo), but no OpenFX port and no presets.
+**v0.1.1, and early days.** v0.1.0 came out on 18 November 2026 and was loaded into Resolume
+Arena on Windows and on macOS (below), over still pictures: never a moving clip, never in a
+show. v0.1.1 adds the presets above, and:
 
-### In Resolume
+- Soft and partly transparent edges of keyed clips are no longer darkened: the clip is read
+  premultiplied, as Resolume sends it. Below full Mix, partly transparent areas no longer show
+  too bright. Opaque clips look exactly as before. At Mix 1 a keyed clip still becomes an
+  opaque frame (see [Keyed clips](#controls)).
+- It leaves Resolume's shader, textures and read framebuffer as it found them, after every
+  frame and after loading and unloading. Before, it could leave them changed.
+- A small texture reallocation every frame is gone: the zone grid is uploaded only when it
+  changes.
+- The log folder is made without a shell, and works when your home folder's name contains a
+  quote.
+
+**macOS, v0.1.1 in Resolume Arena 7.29**: Resolume has only driven it through its REST API.
+It loads, and every one of the six presets is listed under SW Convergence and recalls exactly
+the values `presets/arena.json` asks for, read back through the API. Each was drawn there as
+a still on a test picture; none was watched moving, so the fixes above are proven by the
+harness, not in Resolume. **v0.1.1 on Windows: WINDOWS_PENDING.**
+
+The macOS build is Developer ID-signed and notarised. There's a [user guide](docs/USER-GUIDE.md)
+and a [browser demo](#browser-demo), but no OpenFX port and no Preset control (the six presets
+are Arena-only).
+
+### In Resolume (v0.1.0)
 
 ![A white crosshatch on black seen through the plugin a third of a second after Power On: every
 horizontal line has become three, red above, green in place and blue below, and every vertical
@@ -181,15 +245,17 @@ way.</sub>
   - Arena was quit without saving (a TERM to the Arena this session had launched; the show's
     .avc unchanged).
 
-Not measured in Resolume: its cost, a moving clip, whether Arena hands an effect straight or
-premultiplied colour (the plugin assumes straight), and any GPU but the M4 Max and llvmpipe.
+Not measured in Resolume: its cost, a moving clip, a keyed clip's soft edges (v0.1.1 reads
+them premultiplied, as Resolume hands an effect its clip; the harness proves the arithmetic,
+not Arena), and any GPU but the M4 Max and llvmpipe.
 
 ### Measured offline, on macOS
 
 `tools/verify.sh` passes on this machine (Apple Silicon, macOS 26) against a fresh universal
-Release build (16 November 2026). Every picture check runs at **two rasters**, 1280×720 and
-320×180, and again on **Apple's software renderer** at 320×180. The numbers below are from
-`cvtest --all` on the same commit (an arm64 build, the same code); 320×180 in brackets.
+Release build of v0.1.1 (5 December 2026), its oxbow host step and its "Arena presets" step
+included: **15 checks, 59 measurements**. Every picture check runs at **two rasters**, 1280×720
+and 320×180, and again on **Apple's software renderer** at 320×180. The numbers below are from
+`cvtest --all` on the same code (an arm64 build); 320×180 in brackets.
 
 | check | result |
 | --- | --- |
@@ -200,23 +266,28 @@ Release build (16 November 2026). Every picture check runs at **two rasters**, 1
 | `--warmup` | τ = 2 s fitted as **2.000020**, **1.999957** and **1.999839 s** at 30, 60 and 240 fps (±1.8e-3); the drift every half second within 0.167 (0.165) of its tolerance; the three rates agree to 2.2e-4 px (5.5e-5); Power On restarts it, within 0.049 |
 | `--focus` | each tube's x and y spread at six settings of Focus and Astigmatism, 108 dots: worst **0.005** (0.003) of a tolerance of 1e-4 of the variance |
 | `--bloom` | 231 (120) dots at 0.5, 2 and 8 mA: the decoded drive within 0.103 and the current within 0.175 of their float tolerances; the blue light kept to **1.9e-7** (3.4e-7) of the drive; the spot's growth (up to 0.52 px²) within 0.001 of its tolerance; red and green untouched by Bloom, bit for bit |
-| `--alpha` | alpha = mix(α, 1, Mix) to **4.5e-8**; white under α = 0 changes **0** values; Mix 0 the clip bit for bit; Mix 0.5 the premultiplied mix to 1.5e-7; a colour under α = 0.25–1 drives the guns with α × its light to 3.9e-7. On two of Arena's own alpha clips, white painted under every transparent pixel changes **0** output bytes |
+| `--alpha` | from v0.1.1, the clip premultiplied in and the output premultiplied out: alpha = mix(α, 1, Mix) to **4.5e-8**; white under α = 0 changes **0** values; Mix 0 the clip bit for bit; Mix 0.5 is clip (1 − m) + projected m, nothing divided by alpha, to 3e-8; a premultiplied flat colour under α = 0.25–1 drives the guns with its own code values' light to **8.7e-7** (v0.1.0's code: 0.75 off, the soft edge weighted by alpha twice). On two of Arena's own alpha clips, premultiplied as Resolume hands them, white painted under every transparent pixel changes **0** output bytes |
 | `--resize` | 1280×720 → 320×180 mid-warm-up: the fringe, as a fraction of the width, off a run never resized by **1.4e-10**; the warm-up's state bit-equal |
 | `--clock` | a host clock at 4.99e8 ms against one from 0, through a Power On: **0** of 14,745,600 values differ; seconds and milliseconds clocks settle on the right unit |
-| `--glstate` | the host's GL state comes back, **0** things changed |
+| `--glstate` | from v0.1.1, a host with its own program, vertex array, array buffer, textures on four units, separate read and draw framebuffers and pixel pack and unpack state, through InitGL, three frames and DeInitGL: **0** things not put back (v0.1.0's code: 1 after InitGL, 18 after the frames) |
 | `--robust` | a clip with −1, 2 and 10³⁰ in it renders exactly as its clamped copy; every control at either end gives finite output (24 renders) |
+| `--repeat` | from v0.1.1: every frame drawn three times at one host time (Resolume's preview, output and thumbnails) gives the pictures and the warm-up of one draw a frame: **0** of 11,059,200 values differ, on a seconds clock from 0 and a milliseconds clock at 4.99e8 |
+| `--uploads` | from v0.1.1: 60 frames with no control changed upload the zone grid and the kernels **once** each (v0.1.0's code: the grid 60 times); a change to each uploads it once more, and the next frame is a fresh instance's, bit for bit |
+| `--diag` | from v0.1.1: the constructor takes microseconds (4 µs, limit 2 ms) and makes no log folder; InitGL makes it, three levels deep through a name holding a quote and a space (v0.1.0's shell failed there) |
 | `--pipe` | 2.5 frames in, exactly 2 out; bad cues and settings refused; a closed stdout (`\| head -c 1`) exits 1, not 141 |
-| `--negative` | **23** deliberately wrong models, **23** caught |
-| mutation | **46** one-character mutants of the shipped GLSL and C++, **46** caught |
+| `--negative` | **24** deliberately wrong models, **24** caught (23 in v0.1.0) |
+| mutation | **51** one-character mutants of the shipped GLSL and C++, **51** caught (46 in v0.1.0) |
 | `tools/sweep.py` | all **13** controls measurably change the picture |
 | shaders | all 4 compile through `glslc`, not merely through Apple's driver |
 | the bundle | universal (`x86_64 arm64`), exports `plugMain`, ad-hoc signs; `oxbow` reads `SW Convergence` / `CV01` / `effect` and renders through it |
+| Arena presets | from v0.1.1: the preset XML compiled in is what `presets/arena.json` says (the preset kit's `build . --check`) |
 
-Render cost, from verify.sh's final run on 16 November 2026 on a shared machine, over the
+Render cost, from verify.sh's run of v0.1.1 on 5 December 2026 on a shared machine, over the
 harness's card: at the defaults, GPU time **0.52 ms** a frame at 720p (worst
-0.95), **1.13 ms** at 1080p (worst 1.19) and **4.67 ms** at 4K (one run; worst 5.07). The blur's
+0.78), **1.20 ms** at 1080p (worst 1.44) and **4.82 ms** at 4K (one run; worst 5.22). At 4K
+that is most likely memory bandwidth: six draws into RGBA32F targets. The blur's
 cost grows with the spot: with every Focus at 0 and Astigmatism at 1 (a 98 px kernel at
-1080p) it is **2.48 ms** at 720p and **7.99 ms** at 1080p. What part of that each pass takes,
+1080p) it is **2.61 ms** at 720p and **8.51 ms** at 1080p. What part of that each pass takes,
 and the CPU's time a frame, were not measured. macOS only.
 
 ### Not established
@@ -231,10 +302,12 @@ and the CPU's time a frame, were not measured. macOS only.
 - **The spot is the same all over the screen** (the dynamic focus taken as perfect), red and
   green never bloom, and the blue spot is a two-Gaussian mixture with the right variance, not
   one Gaussian.
-- **Resolume's alpha.** The plugin treats a clip's colour as straight alpha, which is what
-  Arena's DXV demo clips decode to; whether Resolume hands an effect premultiplied colour has
-  not been checked.
-- No scanlines (layer old-cathode for those), no presets and no OpenFX port.
+- **Keyed clips in Resolume.** From v0.1.1 the plugin reads its input and writes its output
+  premultiplied, as Resolume hands an effect its clip and reads it back. The harness proves
+  the arithmetic on premultiplied cards and on Arena's two alpha clips premultiplied first;
+  nobody has looked at a keyed clip's soft edge through it in Arena.
+- No scanlines (layer old-cathode for those), no Preset control (the six presets are
+  Arena-only) and no OpenFX port.
 
 ### Open questions
 
@@ -282,7 +355,7 @@ That's the whole lot: shader hygiene and `glslc`, a fresh universal build with n
 the bundle's architecture, plist and ad-hoc signature, a host's view of it through `oxbow`
 (required), every check at two rasters and again on the software renderer, the alpha check and
 Bloom's default on Arena's demo clips (required), the pipe, the negative controls, the mutants,
-the sweep for dead controls and the render cost. CI (`ci.yml`) builds on macOS and Windows and
+the sweep for dead controls, the Arena presets and the render cost. CI (`ci.yml`) builds on macOS and Windows and
 runs the checks that need no GL; the pixel checks need a GPU, so this script is where they run.
 `CLAUDE.md` lists the checks one by one; `./build/cvtest --all` runs them all.
 
@@ -297,6 +370,11 @@ Run a clip through it:
 ```bash
 ffmpeg -nostdin -i in.mov -f rawvideo -pix_fmt rgba - | ./build/cvtest --pipe --fps 30 --size 1280x720 | ffmpeg -f rawvideo -pix_fmt rgba -s 1280x720 -r 30 -i - out.mov
 ```
+
+The presets in Resolume's menu are written by hand in `presets/arena.json`.
+`arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under `presets/arena/`, which
+is committed and compiled into the plugin, and `tools/verify.sh` checks it is current.
 
 ## License
 

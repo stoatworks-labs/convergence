@@ -23,7 +23,8 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
 - Install to Resolume: `cmake --install build` (into Arena's Extra Effects). Arena on this
   Mac opens Allan's current show composition and may be in use: only when it is not
   running, add one layer for the test, delete it, and quit choosing Quit, never Save & Quit
-  (the show .avc's mtime is the check). The v0.1.0 probe is in AGENTS.md, "In Resolume".
+  (the show .avc's mtime is the check). The v0.1.0 probe is in AGENTS.md, "In Resolume";
+  v0.1.1 was only driven over REST by the preset kit (`arena_presets.py check`/`shots`).
 - Render offline: `./build/cvtest --out /tmp/c.png` (the defaults over the harness's card,
   120 frames in at 60 fps)
 - A clip of your own: `--clip clip.rgba` (raw RGBA at `--size`, top row first)
@@ -46,9 +47,10 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
   by name: there is no default path, and no oxbow is a failure); every check at 1280x720 and
   320x180; every check again on Apple's software renderer at 320x180; `--offline`; the alpha
   check and Bloom's default on Arena's clips; `--pipe`; the negative controls; the mutants; the
-  sweep; the bench). `KEEP_BUILD=1` reuses `build-verify/`. It needs Resolume Arena's demo
+  sweep; the Arena presets; the bench). `KEEP_BUILD=1` reuses `build-verify/`. It needs Resolume Arena's demo
   clips in `/Applications/Resolume Arena/media`.
-- Every check at once: `./build/cvtest --all`. One at a time (`--size WxH`: that raster alone):
+- Every check at once: `./build/cvtest --all` (15 checks, 59 measurements at both rasters). One
+  at a time (`--size WxH`: that raster alone):
   - **No GL**: `--model` (the constants back to their sources, the homography against a 3D
     ray-plane intersection, the zone table's statistics over 2000 Setups, the kernels, the
     conversions).
@@ -59,11 +61,22 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
     `--clock` (4.99e8 ms against 0, bit for bit; the unit settles).
   - **Spot**: `--focus` (each tube's x and y variance; Sturm's interval), `--bloom` (the
     decoded drive, the current law, the light kept, the variance's excess = σ(I(d))²).
-  - **Host**: `--alpha`, `--glstate`, `--robust` (a wild clip renders as its clamped copy;
-    every control at its ends is finite).
-- The checks can fail: `./build/cvtest --negative` (23 wrong models), `tools/mutate.sh`
-  (46 mutants, arm64, 320x180 unless a mutant names its raster, perl alarm at 600 s; `ONLY=n`
+  - **Host**: `--alpha` (premultiplied in and out: alpha = mix(α, 1, Mix), nothing under
+    α = 0 shows, Mix 0.5 the premultiplied mix, a premultiplied flat colour drives the guns
+    with its own light), `--glstate` (a host with its own program, VAO, array buffer,
+    textures on units 0-3, separate read/draw framebuffers and pack/unpack state, through
+    InitGL, three frames and DeInitGL: nothing not put back), `--robust` (a wild clip renders
+    as its clamped copy; every control at its ends is finite), `--repeat` (each frame drawn
+    three times at one host time = drawn once, bit for bit, seconds and ms clocks),
+    `--uploads` (the zone grid and kernels uploaded once over 60 steady frames, once more on
+    a change), `--diag` (the constructor makes no log folder and takes µs; InitGL makes it
+    through a path with a quote and a space).
+- The checks can fail: `./build/cvtest --negative` (24 wrong models), `tools/mutate.sh`
+  (51 mutants, arm64, 320x180 unless a mutant names its raster, perl alarm at 600 s; `ONLY=n`
   runs one; set TMPDIR first).
+- The Arena presets are current: verify.sh's "Arena presets" step runs the kit's
+  `arena_presets.py build . --check` (kit path overridable with `ARENA_PRESETS_KIT`; skipped
+  loudly without the backend checkout).
 - No dead controls: `python3 tools/sweep.py` (each control in a context where it acts;
   `--bare` drops the context).
 - Render cost: `./build/cvtest --bench` (720p, 1080p, one 4K run).
@@ -104,6 +117,45 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
   checks still run only in `tools/verify.sh`, on a Mac.
 - `~/Projects/resolume/convergence`, public at `github.com/stoatworks-labs/convergence`.
 
+- **An effect's input and output are premultiplied** (from v0.1.1). The prep pass clamps
+  each channel to [0, α] and does not weight by α; Mix is premultiplied with no division.
+  Harness cards must be premultiplied (rgb ≤ a); `tools/clips.py` premultiplies Arena's DXV
+  clips (ffmpeg decodes them straight). Uniform `StraightModel` (0 in the plugin) and hook
+  `straightAlpha` are v0.1.0's straight reading, kept as the negative control. At Mix 1 the
+  output is opaque, by design.
+- **`ScopedGLState` (`GLState.h`) wraps InitGL, ProcessOpenGL and DeInitGL**: viewport,
+  blend, clear colour, program, VAO, array buffer, active unit (unit 0 made active on entry),
+  the 2D texture on units 0-3, draw and read framebuffers, pixel pack and unpack buffers and
+  stores, all put back on every return. Hook `leakGLState` skips it.
+- **The zone texture is uploaded only when the grid changes**; the kernels only when their
+  key changes. `--uploads` counts both.
+- **Never call `diag::init` from the constructor**: InitGL calls it, and the folder is made by
+  mkdir(2), never a shell. The constructor's one disk write is `installBundled` (the Arena
+  presets), only inside Arena/Avenue, whose logger calls `diag::init` itself.
+
+## Arena presets
+- SW Convergence (`presets/arena/Video Effects/SW Convergence/`) has six, all Arena-only
+  (there is no Preset control): Freshly Lined Up, Rental House Tired, Cold Start, Blue Bloom,
+  Uncorrected Keystone, Soft Focus Wreck. Ledger `CV01`
+  (`arena_presets_embed(convergence_core … CV01)`).
+- **`presets/arena.json` is hand-written.** Edit it, then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  for `presets/arena/**.xml`, compiled in by `cmake/ArenaPresets.cmake`. Commit both: the
+  build only embeds the XML. Choices are by option NAME, looked up in
+  `presets/arena-schema.json`.
+- `keep`: Setup (the installation's seed), Mix, Opacity. Power On and the About block are
+  never carried. A preset does not restart the warm-up, so Cold Drift only shows after Power
+  On or on a new instance.
+- `presets/arena-schema.json` is `arena_presets.py harvest <worktree>` against a running
+  Arena; redo it when a control changes. `check` and `shots` need Arena restarted on the new
+  build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's
+  `sync.sh`; edit the master. `installBundled` writes only inside Arena/Avenue, once per
+  process, and never deletes: keep preset names stable once shipped.
+- v0.1.1 in Arena 7.29 on macOS: loaded over REST, all six listed and recalled exactly
+  (`check`) and drawn as stills (`shots`), never watched moving. v0.1.1 on Windows:
+  WINDOWS_PENDING.
+
 ## Browser demo
 - `demo/` is <https://convergence-demo.stoatworks-labs.com>; `.github/workflows/deploy.yml`
   deploys it on a push to main (a route plus a proxied AAAA 100:: record, not a custom
@@ -128,4 +180,6 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
     ~/Library/Logs/convergence/convergence.YYYY-MM-DD.log
     %LOCALAPPDATA%\convergence\logs\convergence.YYYY-MM-DD.log
 
-`CONVERGENCE_LOG_DIR` overrides the folder.
+`CONVERGENCE_LOG_DIR` overrides the folder. The folder (mkdir(2), never a shell) is made by
+InitGL, or by the preset installer's first line inside Resolume, never by the constructor
+otherwise.

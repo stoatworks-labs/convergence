@@ -7,6 +7,12 @@ the clock or the warm-up. `CLAUDE.md` has the commands; the spec is
 this repo (no As-built section: where the build departed from the first draft, the spec was
 changed, and the changes are listed below).
 
+Public at github.com/stoatworks-labs/convergence, released at **v0.1.0** on 2026-11-18.
+**v0.1.1** reads the clip premultiplied, puts back more of the host's GL state, stops the
+per-frame zone upload, makes the log folder without a shell and adds six Arena-native presets
+(see "Changes in v0.1.1" and "Arena-native presets"). On macOS Resolume has only driven
+v0.1.1 through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+
 ## The idea
 
 **Three pictures, made by three tubes through three lenses, never quite coincide.** Green looks
@@ -66,12 +72,18 @@ shadow mask).
   σ(I(d))² in proportion to the distance in variance, each layer blurred by its own Gaussian. A
   mixture whose weights are linear in variance has exactly the interpolated variance; its shape
   is a two-Gaussian mixture, not one Gaussian (stated, never claimed otherwise).
-- **Output alpha = mix(α, 1, Mix), and Mix mixes premultiplied.** The projected picture fills
-  the screen and its fringes put light where the clip was transparent. The clip's light drives
-  the guns weighted by α (straight alpha over black, which Arena's DXV clips decode to); the
-  Mix colour is (clip α (1 − m) + projected m)/alpha_out, so nothing under a transparent pixel
-  shows at any Mix. Checked on two of Arena's alpha clips with white painted under every
-  transparent pixel.
+- **Output alpha = mix(α, 1, Mix); input and output premultiplied** (from v0.1.1). The
+  projected picture fills the screen and its fringes put light where the clip was
+  transparent, so at Mix 1 a keyed clip becomes an opaque frame, by design. Resolume hands an
+  effect premultiplied colour and reads its output premultiplied, so the clip's code values
+  are already the light over black: they drive the guns as they are, each channel clamped to
+  [0, α] (no valid premultiplied pixel is above its alpha, so colour hidden under a
+  transparent pixel drives nothing). The Mix colour is clip (1 − m) + projected·outA·m, the
+  clip clamped to [0, α], nothing divided by alpha. Checked on two of Arena's alpha clips,
+  premultiplied first as Resolume would hand them, with white painted under every transparent
+  pixel. **v0.1.0 read the clip as straight alpha** (the light weighted by α again: soft edges
+  at about α²) and wrote straight colour below Mix 1 (partly transparent pixels too bright in
+  Resolume); that is now the negative control `straightAlpha`.
 - **The prep pass clamps before it weights by alpha**, so an out-of-range clip (a float
   texture with −1, 2 or 10³⁰) renders exactly as its clamped copy.
 - **The clock** is intensifier's: the host's time in double, a vote on seconds or
@@ -81,7 +93,8 @@ shadow mask).
   double and the drift is a fraction of the width.
 - **Bloom's default is 0.32 mA**, US 4,845,403's Table 1 current for white, read as a white
   raster's current, because the demo clips ruled the other reading out (below).
-- **No OpenFX port and no presets.** (At the build there was also no browser demo, no user
+- **No OpenFX port and no Preset control.** v0.1.1 adds six Arena-native presets in
+  Resolume's own menu (see "Arena-native presets"). (At the build there was also no browser demo, no user
   guide, no Windows build and no workflows; the release added them once the repo went public
   as `stoatworks-labs/convergence`, where Actions are allowed: `ci.yml` and `release.yml`
   are intensifier's (xenon's), `tools/wincheck.ps1` penumbra's.)
@@ -119,6 +132,33 @@ Each was made in the spec as well.
 - **`--keystone`'s angle mutant runs at 1280 × 720**: at 320 × 180 a 1.3% error in e (7.9° for
   7.8°) moves the rightmost red line 0.05 px, inside the resampler's bias term there, and
   passes; at 1280 × 720 it moves 0.27 px and fails (worst ratio 1.6).
+
+## Changes in v0.1.1 (2026-12-05)
+
+Each has a check that fails on v0.1.0's code (`convergence-sweep/proof/old-*.txt` in the
+session that made it: `--alpha` 0.75 off on a premultiplied flat colour and 0.084 off at Mix
+0.5; `--glstate` 1 thing not put back after InitGL and 18 after three frames; `--uploads` the
+grid uploaded 60 times in 60 steady frames; `--diag` no log folder through a quoted path).
+
+- **The clip is premultiplied.** The prep pass clamps the decoded light to
+  [0, toLinear(α)] and no longer multiplies by α; the composite's Mix is premultiplied with no
+  division (above). Uniform `Premultiply` became **`StraightModel`** (0 in the plugin; 1 is
+  v0.1.0's straight-alpha reading, the negative control), hook `premultiply` became
+  **`straightAlpha`**. Opaque clips render exactly as before.
+- **`GLState.h` puts back the program, the draw and read framebuffers, the 2D texture on
+  units 0–3 and the pixel-pack buffer and store**, as well as what it restored before, and
+  makes unit 0 active on entry. **InitGL and DeInitGL hold a `ScopedGLState` too**, not only
+  ProcessOpenGL: the data textures made in InitGL were bound and unbound on whatever unit was
+  active, leaving the host's texture there at 0. Hook `leakGLState` skips the restore.
+- **The zone texture is uploaded only when the grid changes** (`uploadedZones`,
+  `uploadedZoneCount`, `zonesUploaded`), not every frame: a `glTexImage2D` a frame
+  reallocated its storage every frame. The kernels already had a key.
+- **`Diag` makes the log folder with mkdir(2)**, one component at a time, never
+  `std::system("mkdir -p '...'")`: the shell took milliseconds and a quote in `$HOME` broke
+  its quoting. InitGL calls `diag::init`; the constructor does not. **The one thing the
+  constructor does that may touch the disk is `installBundled`** (the presets), only inside
+  Arena or Avenue, once per process, and its logger (`presetLog`) calls `diag::init` itself so
+  the line is not lost.
 
 ## The traps actually hit
 
@@ -159,14 +199,25 @@ Each was made in the spec as well.
   and the binary, and checks a GLSL mutant is in the binary).
 - **The software renderer's `--all` takes about two minutes** at 320 × 180; verify.sh runs it
   check by check.
+- **An effect's input and output are premultiplied** (v0.1.1). Every harness card must be
+  premultiplied (rgb ≤ a); a straight card under a fractional alpha holds colour above its
+  alpha, which the prep pass clamps away. `tools/clips.py` premultiplies Arena's DXV clips
+  (ffmpeg decodes them straight) with round(c a / 255) before piping them in; white under
+  α = 0 is a colour no valid premultiplied pixel holds, which is why it must change nothing.
+- **Resolume draws an instant several times at one SetTime** (preview, output, thumbnails).
+  The warm-up steps by Δt, which is 0 on a repeat, so it never moved per draw; `--repeat`
+  (v0.1.1) proves it bit for bit, and its negative control steps the decay per draw.
+- **Cost at 4K is bandwidth**: six draws into RGBA32F targets, 4.82 ms at the defaults in
+  v0.1.1's verify run (worst 5.22). Not split by pass.
 
 ## Verified, and assumed
 
-Verified, by `OXBOW=... tools/verify.sh` on 16 November 2026 (numbers in README's Status):
-every check at 1280 × 720 and 320 × 180 on this Mac's GPU and again on Apple's software
-renderer at 320 × 180; the alpha decision and Bloom's default on Arena's clips; the pipe; the
-negative controls and mutants; the sweep; the bundle universal, signed ad hoc, read and
-rendered by oxbow.
+Verified, by `OXBOW=... tools/verify.sh` on 16 November 2026 for v0.1.0 and again on 5
+December 2026 for v0.1.1 (all green; numbers in README's Status): every check at 1280 × 720
+and 320 × 180 on this Mac's GPU and again on Apple's software renderer at 320 × 180 (v0.1.1:
+15 checks, 59 measurements); the alpha decision and Bloom's default on Arena's clips; the pipe;
+the negative controls and mutants; the sweep; the bundle universal, signed ad hoc, read and
+rendered by oxbow; the Arena presets current.
 
 Every claim, its number at 1280 × 720 (320 × 180) and its tolerance's source:
 
@@ -195,21 +246,36 @@ Every claim, its number at 1280 × 720 (320 × 180) and its tolerance's source:
   condition number; the blue light's sum / d 0.019 (0.034) of 1e-5; the variance's excess
   (up to 0.5217 (0.0326) px²) 0.001 of 1e-4 of the variance + 1e-7 (it + 1) (the discrete
   variance's measured departure from σ² + 1/12); red and green bit-exact across Bloom.
-- **Alpha** (`--alpha`): alpha off mix(α, 1, Mix) by 0 at Mix 1 and 4.5e-8 at Mix 0.5 (1e-6, a
-  few float roundings); white under α = 0 changes 0 values; Mix 0 passes the clip bit for bit;
-  Mix 0.5's colour off the premultiplied mix by 1.5e-7 (1.4e-7) (1e-6); a flat colour under
-  α = 0.25 … 1 off α × its light by 3.87e-7 of it (1e-5: decode, blur and encode in float, a few
-  ulps each × 2.4). On Arena's clips (`tools/clips.py alpha`): alpha 255 at Mix 1, within half a
-  code of a/2 + 127.5 at Mix 0.5, 0 bytes changed by white under every transparent pixel, and
-  the negative control (white on ~200 opaque pixels) shows on both clips.
+- **Alpha** (`--alpha`, rewritten for v0.1.1's premultiplied input): alpha off mix(α, 1, Mix)
+  by 0 at Mix 1 and 4.5e-8 at Mix 0.5 (1e-6, a few float roundings); white under α = 0 changes
+  0 values; Mix 0 passes the clip bit for bit; Mix 0.5's premultiplied colour off
+  clip (1 − m) + projected m by 3e-8 (1e-6), against the Mix 1 render; a premultiplied flat
+  colour under α = 0.25 … 1 drives the guns with its own code values' light, off by 8.72e-7 of
+  it (1e-5: decode, blur and encode in float, a few ulps each × 2.4). On Arena's clips,
+  premultiplied first (`tools/clips.py alpha`): alpha 255 at Mix 1, within half a code of
+  a/2 + 127.5 at Mix 0.5, 0 bytes changed by white under every transparent pixel, and the
+  negative control (white on ~200 opaque pixels) shows on both clips.
 - **Resize mid-warm-up** (`--resize`, 1280 × 720 → 320 × 180): the fringe as a fraction of the
   width off a run never resized by 1.42e-10 against 1.54e-6 (twice the shift check's float
   bound, as a fraction of the width); the drift's state bit-equal.
 - **The clock** (`--clock`): 0 of 14,745,600 (921,600) values differ between a clock at
   4.99e8 ms and one from 0 through a Power On; seconds and milliseconds settle. Exact.
-- **The host's GL state** (`--glstate`): 0 things not put back. Exact.
+- **The host's GL state** (`--glstate`): from v0.1.1 a host with its own program, VAO, array
+  buffer, a texture of its own on each of units 0–3, separate read and draw framebuffers, pixel
+  pack and unpack buffers and stores (as well as viewport, blend, clear colour and active
+  unit), through InitGL, three frames and DeInitGL: 0 things not put back, GL errors included,
+  at each stage. Exact.
 - **Robustness** (`--robust`): the wild clip renders as its clamped copy, 0 values differ; 24
   renders with one control at an end, 0 with a non-finite value. Exact.
+- **Repeat draws** (`--repeat`, v0.1.1): 90 frames drawn once and three times each at one host
+  time, on a seconds clock from 0 and a milliseconds clock at 4.99e8: 0 of 11,059,200 (691,200)
+  values differ at frames 30, 60 and 90; the drift's state bit-equal. Exact.
+- **Uploads** (`--uploads`, v0.1.1): 60 steady frames upload the zone grid and the kernels once
+  each; a change to Convergence and to Red Focus uploads each once more; the next frame equals
+  a fresh instance's at those settings, bit for bit. Exact counts.
+- **The log folder** (`--diag`, v0.1.1): the constructor took 4 µs (limit 2000) and made no
+  folder; after InitGL the folder exists three levels deep through a name holding a quote and
+  a space, and the log in it holds its `initialised` line.
 - **The constants** (`--model`, no GL): Hitachi's 0.099 and 0.256 mm back from the spot law;
   Philips' 2.2 from I_s; Kasei's 0.61 to its two digits; the homography within 3.6e-12 of a 3D
   ray-plane intersection (1e-9, the central differences); the zone table's mean, variance and
@@ -222,8 +288,8 @@ exponential shape, τ and Cold Drift; the focus blur's scale S; the calibrated g
 5.5-inch raster filling the frame's height; red and green spots held at 1 mA; Table 1's 320 µA
 as a white raster's current.
 
-Not done: presets, an OpenFX port; looking at the demo clips in a show rather than as numbers;
-a moving clip in Resolume.
+Not done: a Preset control, an OpenFX port; looking at the demo clips in a show rather than as
+numbers; a moving clip in Resolume; a keyed clip's soft edge looked at in Resolume.
 
 ## In Resolume (v0.1.0, 18 November 2026)
 
@@ -258,6 +324,16 @@ a moving clip in Resolume.
   Events (no windows listed), so the Arena this session launched was stopped with TERM; every
   .avc's mtime unchanged.
 
+## In Resolume (v0.1.1, 5 December 2026)
+
+- **macOS, Arena 7.29 on the M4 Max**, through its REST API only: the plugin loaded, every
+  one of the six presets was listed and recalled exactly (`arena_presets.py check`: "all
+  presets listed and applied exactly"), and each was drawn there as a still on a test
+  picture (`arena_presets.py shots`, a contact sheet). None was watched moving. The alpha
+  change, the GL state, the uploads and the log folder are proven by the harness, not in
+  Arena.
+- **Windows:** WINDOWS_PENDING.
+
 ## Would this hold on another rasteriser, at another raster?
 
 One line per check. Apple's software renderer at 320 × 180 passes every one of them.
@@ -277,14 +353,17 @@ One line per check. Apple's software renderer at 320 × 180 passes every one of 
 - `--clock`: compares the plugin with itself under two clocks in one context, so it holds
   wherever one driver is deterministic run to run.
 - `--glstate`: whatever the driver reports.
+- `--repeat`, `--uploads`: compare the plugin with itself in one context; counts and bit
+  equality, so any deterministic driver.
+- `--diag`: no GL; the file system's.
 - `--robust`: relies on the clamp coming before anything multiplies, on the sRGB decode's pow
   of 10³⁰ overflowing to +inf and on clamp taking +inf to 1. Both renderers here do; GLSL does
   not promise the overflow.
 
 ## The negative controls and mutants
 
-`cvtest --negative`, each wrong model required to fail (checks failed of those run), all 23
-caught:
+`cvtest --negative`, each wrong model required to fail (checks failed of those run), all 24
+caught (23 in v0.1.0; v0.1.1 added the repeat one and rewrote the alpha one):
 
 | check | wrong model | failed |
 | --- | --- | --- |
@@ -305,19 +384,21 @@ caught:
 | bloom | Zenith's square-root spot law | 2 |
 | bloom | layer weights linear in σ, not σ² | 2 |
 | bloom | the bloom on red too | 2 |
-| alpha | the clip's alpha passed through | 2 |
-| alpha | the clip's light not weighted by its alpha | 2 |
+| alpha | the clip's alpha passed through | 4 |
+| alpha | the clip read as straight alpha, its light weighted by alpha again (v0.1.0's reading, `straightAlpha`) | 2 |
 | resize | a new raster restarts the warm-up | 1 |
 | clock | the host's clock read in single precision | 4 |
 | glstate | the host's GL state not put back | 2 |
 | robust | the prep pass's clamp removed | 2 |
+| repeat | the warm-up's decay stepped per draw (60 fps factors whatever the clock says) | 4 |
 
-`tools/mutate.sh`, 46 one-character mutants, each built arm64 and run at 320 × 180 (the keystone
+`tools/mutate.sh`, 51 one-character mutants (46 in v0.1.0), each built arm64 and run at 320 × 180 (the keystone
 angle's at 1280 × 720) under a 600 s alarm, all caught. GLSL: the sRGB decode's exponent, the
 calibrated current's denominator, the layer clamp at 2, the fourth tent at 4, the fourth layer
 subtracted (`--bloom`); the sRGB encode's offset, the blur's loop from +R, its sum from 1
-(`--focus`); the clip's light divided by α, the picture transparent, the clip's share 2 − m,
-the clip handed through to Mix 0.5 (`--alpha`); the clamp never on (`--robust`); red fed green,
+(`--focus`); the premultiplied clip clamped at 1 not at its alpha, the premultiplied clip
+weighted by alpha again, the picture transparent, the clip's share 2 − m, the clip under Mix
+clamped at 1 not at its alpha, the clip handed through to Mix 0.5 (`--alpha`); the clamp never on (`--robust`); red fed green,
 the resampler's centres and left weight, past the edge white, the pixel's centre, green showing
 the current (`--shift`); the zone points off their centres, the last cell past the grid, the
 upper corners two rows up, blue's y from its x (`--zones`); the keystone's centre, the
@@ -329,7 +410,9 @@ kernel's centre pixel 1.2 wide, red and green's vertical pass on the horizontal 
 (`--focus`); Box–Muller's radius (`--model`); Convergence's top 1.6%, the zone errors divided by
 the RMS (`--zones`); the drift growing, the frame a tenth as long, the drift's y along x, Power
 On never pressed (`--warmup`); the clock-unit fallback (`--clock`); the host's viewport put back
-square (`--glstate`).
+square, unit 0's texture put back on every unit (`--glstate`); the zone grid kept when it
+changed (`--uploads`); only the last folder made (`--diag`). v0.1.1 dropped "the clip's light
+divided by α" (the prep pass no longer weights by α) and added the other six.
 
 ## The sweep's honest list
 
@@ -357,7 +440,7 @@ a reader of it must know:
   `demo/tools/check_shaders.py --write` into `demo/shaders.js` and compared character for
   character, with the assembly on both sides (AssembleVertex, Assemble, InitGL's stages,
   plugin.js's copy) and every uniform any pass declares named in plugin.js. The integers go
-  through `setInt` (Output, Premultiply, ClampOn, the five models, Radius, Row, ZoneCount),
+  through `setInt` (Output, StraightModel, ClampOn, the five models, Radius, Row, ZoneCount),
   `setSampler`, or `gl.uniform2i` (Size, Direction, ViewOrigin); a `.set()` on one fails the
   check. The vertex stage is the plugin's gl_VertexID triangle, drawn from an empty VAO, not
   the kit's quad. `tools/verify.sh` runs the check.
@@ -381,11 +464,13 @@ a reader of it must know:
   `?power=1` in the URL presses it on load.
 - **The composite's viewport is the input's size**, from the origin. A visitor's picture keeps
   its own size, so changing Composition after loading one leaves it in the corner.
-- **Premultiplied clips.** The kit's clips and a visitor's picture are premultiplied; the
-  plugin weights light by alpha as for straight alpha (`Premultiply` 1), so a soft edge is
-  weighted twice. Only the "Shape on transparency" clip shows it. And the plugin's output is
-  straight below Mix 1 where the browser composites the canvas as premultiplied, so a partly
-  transparent pixel shows brighter there than in a straight-alpha host. Both on the page.
+- **Premultiplied clips.** The kit's clips and a visitor's picture are premultiplied, as
+  Resolume hands an effect its clip, and from v0.1.1 the plugin reads them so
+  (`StraightModel` 0, set in plugin.js), and writes premultiplied colour, as the browser
+  composites the canvas. v0.1.0's two gaps here (a soft edge weighted twice, and partly
+  transparent pixels too bright below Mix 1) are gone, and the page's `differences` list says
+  so. `demo/shaders.js` was regenerated for v0.1.1. The crosscheck below was run against
+  v0.1.0 and not again.
 - **A frame is the display's refresh**, and the clock is the page's, in seconds (the vote
   settles on seconds within four frames). The warm-up steps by each frame's own length, so it
   is the same at any refresh rate; paused, a control change draws a frame with no time passed,
@@ -397,7 +482,8 @@ a reader of it must know:
 - **The page's own `differences` list says all of this on the page.** Keep it true. The line
   under the picture (the zone error in pixels, the cold drift left, the keystone's spread at
   the edges, the blue spot, the kernels' width, the frame's length) is the page's, and says
-  so. The presets are the page's (the plugin declares none; one presses Power On).
+  so. The presets are the page's (the plugin has no Preset control; one presses Power On).
+  v0.1.1's Arena presets are Resolume's menu, not a control, and are not on the page.
 
 How it was verified, and how to again (it needs this Mac's GPU and Chrome, so verify.sh does
 not run it):
@@ -477,7 +563,47 @@ links only the repository.
 - **Focus symmetric about best focus** means half of each Focus slider repeats the other half
   with no astigmatism. Faithful; a VJ may expect 0 to 1 to mean sharp to soft.
 - **Red on the right, blue on the left** is a choice; real sets differ. A mirror option?
-- **Straight or premultiplied alpha in Resolume's pipeline?** As intensifier: the plugin weights
-  the clip's light by α, right for straight alpha, which Arena's DXV clips decode to through
-  ffmpeg. Needs a look in Arena.
+- **A keyed clip's soft edge in Arena.** v0.1.1 reads the clip premultiplied, as Resolume
+  hands an effect its clip; the harness proves the arithmetic. Nobody has looked at one
+  through it in Arena.
 - **Scanlines** are left out (old-cathode has them); layering the two is the route if wanted.
+
+## Arena-native presets (v0.1.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Freshly Lined Up,
+Rental House Tired, Cold Start, Blue Bloom, Uncorrected Keystone and Soft Focus Wreck. Every
+one sets Convergence, Zones, Keystone, Warm-up, Cold Drift, Red, Green and Blue Focus,
+Astigmatism and Bloom. Ledger keyed `CV01`.
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is
+  written by hand.** Edit it, then run
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`,
+  which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake`
+  (`arena_presets_embed(convergence_core … CV01)`) compiles that in, so commit both: the build
+  needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's `build . --check`
+  and fails if the XML is stale; it is skipped loudly when the kit is missing
+  (`ARENA_PRESETS_KIT` overrides the path).
+- **Choices are written by option NAME** ("5x5", "9x9"), looked up in
+  `presets/arena-schema.json`'s stored values, never by position.
+- **`keep` (no preset touches them):** Setup (the installation's seed: a preset must not swap
+  the user's projector), Mix and Arena's Opacity. Power On is an event and is never carried;
+  nor is the About block.
+- **A preset does not restart the warm-up.** The drift's state carries over; only Power On
+  or a new instance sets it cold. So Cold Start's 0.6% drift shows on a freshly added effect
+  or after Power On, and decays from wherever it was otherwise. Say so wherever the presets
+  are described.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the control list
+  into `presets/arena-schema.json` (redo it when a control changes); `check` and `shots` need
+  Arena restarted on the new build, because it reads the preset folder once, at startup.
+- **The install:** the constructor calls `installBundled` once per process, only inside Arena
+  or Avenue. It replaces only a preset it wrote and the user hasn't edited, and never deletes
+  one, so a renamed or dropped preset stays on users' disks: keep the names stable.
+  `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and
+  `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the master, never here.
+- Names are file names: Arena drops commas from a listed name, and the kit's `build` refuses
+  one.
+- Nothing in a preset flashes (each is a held setting of the projector; see the flash notes
+  under the browser demo).
+- In Arena 7.29 on macOS all six were listed, recalled exactly and drawn as stills, never
+  watched moving.
