@@ -36,15 +36,15 @@ lands and how big each tube's spot is.
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/convergence/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/convergence/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`convergence-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/convergence/releases/download/v0.1.0/convergence-0.1.0-macos-universal.dmg) | 224 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`convergence-macos-universal.zip`](https://github.com/stoatworks-labs/convergence/releases/latest/download/convergence-macos-universal.zip) | 184 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`convergence-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/convergence/releases/download/v0.1.1/convergence-0.1.1-macos-universal.dmg) | 271 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`convergence-macos-universal.zip`](https://github.com/stoatworks-labs/convergence/releases/latest/download/convergence-macos-universal.zip) | 223 KB |
 
 </details>
 
@@ -53,8 +53,8 @@ lands and how big each tube's spot is.
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`convergence-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/convergence/releases/download/v0.1.0/convergence-0.1.0-windows-x86_64-setup.exe) | 248 KB |
-| x64 · .zip archive | [`convergence-windows-x86_64.zip`](https://github.com/stoatworks-labs/convergence/releases/latest/download/convergence-windows-x86_64.zip) | 117 KB |
+| x64 · .exe installer | [`convergence-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/convergence/releases/download/v0.1.1/convergence-0.1.1-windows-x86_64-setup.exe) | 272 KB |
+| x64 · .zip archive | [`convergence-windows-x86_64.zip`](https://github.com/stoatworks-labs/convergence/releases/latest/download/convergence-windows-x86_64.zip) | 144 KB |
 
 </details>
 
