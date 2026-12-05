@@ -5,7 +5,7 @@
 > Arena on macOS and on Windows and ran there. v0.1.1 has only been driven through Arena's
 > REST API on macOS: it loads in Arena 7.29, and its six presets are listed, recalled exactly
 > and drawn there as stills on a test picture, never watched moving; v0.1.1 on Windows:
-> WINDOWS_PENDING (see [Status](#status)). Everything else below
+> Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped) (see [Status](#status)). Everything else below
 > is established by an offline harness, `cvtest`, that drives the real plugin class through the same `ProcessOpenGL` a host calls, in a headless GL
 > context on a synthetic clock, on this Mac's GPU at two rasters and on Apple's software
 > renderer. Read off the picture, the colour fringes at **every zone point** of 5 × 5 and 9 × 9
@@ -184,7 +184,7 @@ show. v0.1.1 adds the presets above, and:
 It loads, and every one of the six presets is listed under SW Convergence and recalls exactly
 the values `presets/arena.json` asks for, read back through the API. Each was drawn there as
 a still on a test picture; none was watched moving, so the fixes above are proven by the
-harness, not in Resolume. **v0.1.1 on Windows: WINDOWS_PENDING.**
+harness, not in Resolume. **v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).**
 
 The macOS build is Developer ID-signed and notarised. There's a [user guide](docs/USER-GUIDE.md)
 and a [browser demo](#browser-demo), but no OpenFX port and no Preset control (the six presets

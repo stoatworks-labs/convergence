@@ -154,7 +154,7 @@ zone table (`Projector.cpp`, `ZoneTable`), the clock or the warm-up. The spec is
   process, and never deletes: keep preset names stable once shipped.
 - v0.1.1 in Arena 7.29 on macOS: loaded over REST, all six listed and recalled exactly
   (`check`) and drawn as stills (`shots`), never watched moving. v0.1.1 on Windows:
-  WINDOWS_PENDING.
+  Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ## Browser demo
 - `demo/` is <https://convergence-demo.stoatworks-labs.com>; `.github/workflows/deploy.yml`

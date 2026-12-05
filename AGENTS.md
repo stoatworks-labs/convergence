@@ -11,7 +11,7 @@ Public at github.com/stoatworks-labs/convergence, released at **v0.1.0** on 2026
 **v0.1.1** reads the clip premultiplied, puts back more of the host's GL state, stops the
 per-frame zone upload, makes the log folder without a shell and adds six Arena-native presets
 (see "Changes in v0.1.1" and "Arena-native presets"). On macOS Resolume has only driven
-v0.1.1 through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+v0.1.1 through its REST API (the presets); v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ## The idea
 
@@ -332,7 +332,7 @@ numbers; a moving clip in Resolume; a keyed clip's soft edge looked at in Resolu
   picture (`arena_presets.py shots`, a contact sheet). None was watched moving. The alpha
   change, the GL state, the uploads and the log folder are proven by the harness, not in
   Arena.
-- **Windows:** WINDOWS_PENDING.
+- **Windows:** Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ## Would this hold on another rasteriser, at another raster?
 

@@ -38,7 +38,7 @@ from Resolume. At the defaults the fringes are a pixel or two; they are meant to
 > constant set; in Arena 7.27.1 on Windows, with no GPU, every control was there and changed the
 > picture. v0.1.1 has only been driven through Arena's REST API on a Mac: it loads in Arena 7.29,
 > and its six presets are listed, each recalls exactly, and each was drawn there as a still on a
-> test picture, never watched moving. v0.1.1 on Windows: WINDOWS_PENDING.
+> test picture, never watched moving. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > That was over still pictures, never in a show. And several of the projector's numbers are
 > **chosen**, not sourced
 > (see [Known limits](#known-limits)). **Try it on a spare layer first**, and shout if anything
@@ -326,7 +326,7 @@ framebuffer) back as it found it, after every frame and after loading and unload
   and every control the fleet's test can set changed the picture (it can't press Power On, and
   Warm-up only shows after a press). v0.1.1 has only been driven through Arena 7.29's REST
   API on a Mac: it loads, and its six presets list, recall exactly and draw as stills; v0.1.1
-  on Windows: WINDOWS_PENDING. It hasn't run on a moving clip in Resolume, or in a show, and its
+  on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped). It hasn't run on a moving clip in Resolume, or in a show, and its
   cost inside Arena wasn't measured.
 - **Bloom is nearly invisible at real physics.** The blue spot at 10 mA is 1.26 pixels at
   1080p, and the default is a tenth of a pixel. A "spot scale" beyond the physics may come later
